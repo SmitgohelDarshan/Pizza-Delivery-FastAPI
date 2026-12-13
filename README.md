@@ -24,7 +24,6 @@ A RESTful Pizza Delivery backend application built from scratch using **Python a
   - [Interactive API Documentation](#3-interactive-api-documentation)
 - [API Preview](#-api-preview)
 - [Learning Objectives](#-learning-objectives)
-- [Learning Resources & Credits](#-learning-resources--credits)
 
 ---
 
