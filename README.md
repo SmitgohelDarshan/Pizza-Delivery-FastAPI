@@ -24,7 +24,7 @@ A RESTful Pizza Delivery backend application built from scratch using **Python a
   - [Interactive API Documentation](#3-interactive-api-documentation)
 - [API Preview](#-api-preview)
 - [Learning Objectives](#-learning-objectives)
-
+- [Database Relationships (Stage 04)](#database-relationships-stage-04)
 ---
 
 ## 💡 Overview & Vision
@@ -228,3 +228,8 @@ Through this project, I aim to gain practical experience in:
 - Managing application configuration and environment variables.
 - Testing APIs and handling application errors.
 - Containerizing and deploying backend applications.
+
+---
+
+## Database Relationships (Stage 04)
+![Pizza Delivery Database ER Diagram](docs/database-relationships.png)
