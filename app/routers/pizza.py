@@ -1,5 +1,10 @@
-from fastapi import APIRouter, Query, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Query, HTTPException, status, Depends
+from sqlalchemy.orm import Session
+
+from app.database.connection import get_db
+from app.models.pizza import Pizza
+from app.schemas.pizza import PizzaCreate, PizzaResponse, PizzaUpdate
+
 from typing import Annotated
 
 # Create a pizza router
@@ -7,37 +12,28 @@ router = APIRouter(
     prefix="/pizzas", tags=["Pizzas"]
 )
 
-# Temporary in-memory data
-pizzas = {
-    1: {
-        "id": 1,
-        "name": "Margherita",
-        "price": 199.0,
-        "available": True
-    },
-    2: {
-        "id": 2,
-        "name": "Farmhouse",
-        "price": 299.0,
-        "available": True
-    }
-}
+# POST: Create a new pizza
+@router.post("/", response_model=PizzaResponse, status_code=status.HTTP_201_CREATED)
+def create_pizza(
+    pizza_data: PizzaCreate,
+    db: Session = Depends(get_db)
+):
+    new_pizza = Pizza(
+        name = pizza_data.name,
+        price = pizza_data.price,
+        available = pizza_data.available,
+        category_id = pizza_data.category_id
+    )
 
-# Pydantic model
-class PizzaCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
-    price: float = Field(gt=0)
-    available: bool = True
+    db.add(new_pizza)
+    db.commit()
+    db.refresh(new_pizza)  # retrieves the generated value and updates the Python object.
 
-
-# GET: Retrieve all pizzas
-# @router.get("/", status_code=status.HTTP_200_OK)
-# def get_pizzas():
-#     return list(pizzas.values())
+    return new_pizza
 
 
 # GET: Retrieve all pizzas or filter by name
-@router.get("/", status_code=status.HTTP_200_OK)
+@router.get("/", response_model=list[PizzaResponse], status_code=status.HTTP_200_OK)
 def get_pizzas(
     name: Annotated[
         str | None,
@@ -46,68 +42,166 @@ def get_pizzas(
             max_length=50,
             description="Filter pizzas by name"
         )
-    ] = None
+    ] = None,
+    db: Session = Depends(get_db)
 ):
+    query = db.query(Pizza)
+
     if name is not None:
-        return [
-            pizza for pizza in pizzas.values()
-            if name.lower() in pizza["name"].lower()
-        ]
+        query = query.filter(Pizza.name.ilike(f"%{name}%"))
+        # Performs case-insensitive matching.
 
-    return list(pizzas.values())
+    return query.all()
 
-# GET: Retrieve pizza by ID
-@router.get("/{pizza_id}", status_code=status.HTTP_200_OK)
-def get_pizza(pizza_id: int):
-    if pizza_id not in pizzas:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pizza not found")
 
-    return pizzas[pizza_id]
+# GET: Retrieve a pizza by ID
+@router.get("/{pizza_id}", response_model=PizzaResponse, status_code=status.HTTP_200_OK)
+def get_pizza_by_id(pizza_id: int, db: Session = Depends(get_db)):
+    pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
 
-# POST: Create a new pizza
-@router.post("/", status_code=status.HTTP_201_CREATED)
-def create_pizza(pizza: PizzaCreate):
-    new_id = max(pizzas.keys(), default=0) + 1
+    if pizza is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Pizza with ID {pizza_id} not found"
+        )
 
-    new_pizza = {
-        "id": new_id,
-        **pizza.model_dump() # Convert the complete model into a dictionary
-    }
+    return pizza
 
-    pizzas[new_id] = new_pizza
-
-    return new_pizza
 
 # PUT: Update an existing pizza
-@router.put("/{pizza_id}", status_code=status.HTTP_200_OK)
-def update_pizza(pizza_id: int, updated_pizza: PizzaCreate):
-    if pizza_id not in pizzas:
+@router.put("/{pizza_id}", response_model=PizzaUpdate, status_code=status.HTTP_200_OK)
+def update_pizza(pizza_id: int, pizza_data: PizzaUpdate, db: Session = Depends(get_db)):
+    pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
+
+    if pizza is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pizza not found"
+            detail=f"Pizza with ID {pizza_id} not found"
         )
 
-    pizzas[pizza_id] = {
-        "id": pizza_id,
-        **updated_pizza.model_dump()
+    pizza.name = pizza_data.name
+    pizza.price = pizza_data.price
+    pizza.available = pizza_data.available
+    pizza.category_id = pizza_data.category_id
+
+    db.commit()
+    db.refresh(pizza)
+
+    return pizza
+
+
+# DELETE: Delete a pizza by ID
+@router.delete("/{pizza_id}", status_code=status.HTTP_200_OK)
+def delete_pizza(pizza_id: int, db: Session = Depends(get_db)):
+    pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
+
+    if pizza is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Pizza with ID {pizza_id} not found"
+        )
+
+    db.delete(pizza)
+    db.commit()
+
+    return {
+        "message": f"Pizza with ID {pizza_id} deleted successfully"
     }
 
-    return pizzas[pizza_id]
+# # Temporary in-memory data
+# pizzas = {
+#     1: {
+#         "id": 1,
+#         "name": "Margherita",
+#         "price": 199.0,
+#         "available": True
+#     },
+#     2: {
+#         "id": 2,
+#         "name": "Farmhouse",
+#         "price": 299.0,
+#         "available": True
+#     }
+# }
 
-# DELETE: Delete a pizza
-@router.delete("/{pizza_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_pizza(pizza_id: int):
-    if pizza_id not in pizzas:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pizza not found"
-        )
+# # GET: Retrieve all pizzas
+# # @router.get("/", status_code=status.HTTP_200_OK)
+# # def get_pizzas():
+# #     return list(pizzas.values())
 
-    del pizzas[pizza_id]
 
-    return None
+# # GET: Retrieve all pizzas or filter by name
+# @router.get("/", status_code=status.HTTP_200_OK)
+# def get_pizzas(
+#     name: Annotated[
+#         str | None,
+#         Query(
+#             min_length=1,
+#             max_length=50,
+#             description="Filter pizzas by name"
+#         )
+#     ] = None
+# ):
+#     if name is not None:
+#         return [
+#             pizza for pizza in pizzas.values()
+#             if name.lower() in pizza["name"].lower()
+#         ]
 
-    # return {
-    #         "message" : "Pizza deleted successfully",
-    #         "pizza" : deleted_pizza
-    #     }
+#     return list(pizzas.values())
+
+# # GET: Retrieve pizza by ID
+# @router.get("/{pizza_id}", status_code=status.HTTP_200_OK)
+# def get_pizza(pizza_id: int):
+#     if pizza_id not in pizzas:
+#         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pizza not found")
+
+#     return pizzas[pizza_id]
+
+# # POST: Create a new pizza
+# @router.post("/", status_code=status.HTTP_201_CREATED)
+# def create_pizza(pizza: PizzaCreate):
+#     new_id = max(pizzas.keys(), default=0) + 1
+
+#     new_pizza = {
+#         "id": new_id,
+#         **pizza.model_dump() # Convert the complete model into a dictionary
+#     }
+
+#     pizzas[new_id] = new_pizza
+
+#     return new_pizza
+
+# # PUT: Update an existing pizza
+# @router.put("/{pizza_id}", status_code=status.HTTP_200_OK)
+# def update_pizza(pizza_id: int, updated_pizza: PizzaCreate):
+#     if pizza_id not in pizzas:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail="Pizza not found"
+#         )
+
+#     pizzas[pizza_id] = {
+#         "id": pizza_id,
+#         **updated_pizza.model_dump()
+#     }
+
+#     return pizzas[pizza_id]
+
+# # DELETE: Delete a pizza
+# @router.delete("/{pizza_id}", status_code=status.HTTP_204_NO_CONTENT)
+# def delete_pizza(pizza_id: int):
+#     if pizza_id not in pizzas:
+#         raise HTTPException(
+#             status_code=status.HTTP_404_NOT_FOUND,
+#             detail="Pizza not found"
+#         )
+
+#     del pizzas[pizza_id]
+
+#     return None
+
+#     # return {
+#     #         "message" : "Pizza deleted successfully",
+#     #         "pizza" : deleted_pizza
+#     #     }
