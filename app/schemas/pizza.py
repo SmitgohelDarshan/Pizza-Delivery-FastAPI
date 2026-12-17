@@ -31,3 +31,7 @@ class PizzaResponse(BaseModel):
 #     category_id: int = Field(gt=0)
 class PizzaUpdate(PizzaCreate):
     pass
+
+
+class PizzaAvailabilityUpdate(BaseModel):
+    available: bool

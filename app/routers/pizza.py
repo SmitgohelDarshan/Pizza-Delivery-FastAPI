@@ -3,11 +3,11 @@ from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.models.pizza import Pizza
-from app.schemas.pizza import PizzaCreate, PizzaResponse, PizzaUpdate
+from app.schemas.pizza import PizzaCreate, PizzaResponse, PizzaUpdate, PizzaAvailabilityUpdate
 from app.core.dependencies import require_role
 from app.models.user import User
 
-from typing import Annotated
+from typing import Annotated, Optional
 
 # Create a pizza router
 router = APIRouter(
@@ -40,21 +40,26 @@ def create_pizza(
 # GET: Retrieve all pizzas or filter by name
 @router.get("/", response_model=list[PizzaResponse], status_code=status.HTTP_200_OK)
 def get_pizzas(
-    name: Annotated[
-        str | None,
-        Query(
-            min_length=1,
-            max_length=50,
-            description="Filter pizzas by name"
-        )
-    ] = None,
+    name: Optional[str] = Query(default=None),
+    category_id: Optional[int] = Query(default=None, gt=0),
+    available: Optional[bool] = Query(default=None),
     db: Session = Depends(get_db)
 ):
     query = db.query(Pizza)
 
-    if name is not None:
+    # Filter by pizza name
+    if name:
         query = query.filter(Pizza.name.ilike(f"%{name}%"))
-        # Performs case-insensitive matching.
+
+
+    # Filter by category ID
+    if category_id is not None:
+        query = query.filter(Pizza.category_id == category_id)
+
+
+    # Filter by availability
+    if available is not None:
+        query = query.filter(Pizza.available == available) 
 
     return query.all()
 
@@ -92,6 +97,30 @@ def update_pizza(
     pizza.price = pizza_data.price
     pizza.available = pizza_data.available
     pizza.category_id = pizza_data.category_id
+
+    db.commit()
+    db.refresh(pizza)
+
+    return pizza
+
+
+
+@router.patch("/{pizza_id}/availability", response_model=PizzaResponse, status_code=status.HTTP_200_OK)
+def update_pizza_availability(
+    pizza_id: int,
+    availability_data: PizzaAvailabilityUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin"))
+):
+    pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
+
+    if pizza is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pizza not found"
+        )
+
+    pizza.available = availability_data.available
 
     db.commit()
     db.refresh(pizza)
