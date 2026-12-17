@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.models.pizza import Pizza
 from app.schemas.pizza import PizzaCreate, PizzaResponse, PizzaUpdate
+from app.core.dependencies import require_role
+from app.models.user import User
 
 from typing import Annotated
 
@@ -16,14 +18,17 @@ router = APIRouter(
 @router.post("/", response_model=PizzaResponse, status_code=status.HTTP_201_CREATED)
 def create_pizza(
     pizza_data: PizzaCreate,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin"))
 ):
-    new_pizza = Pizza(
-        name = pizza_data.name,
-        price = pizza_data.price,
-        available = pizza_data.available,
-        category_id = pizza_data.category_id
-    )
+    # new_pizza = Pizza(
+    #     name = pizza_data.name,
+    #     price = pizza_data.price,
+    #     available = pizza_data.available,
+    #     category_id = pizza_data.category_id
+    # )
+
+    new_pizza = Pizza(**pizza_data.model_dump())
 
     db.add(new_pizza)
     db.commit()
@@ -70,7 +75,11 @@ def get_pizza_by_id(pizza_id: int, db: Session = Depends(get_db)):
 
 # PUT: Update an existing pizza
 @router.put("/{pizza_id}", response_model=PizzaUpdate, status_code=status.HTTP_200_OK)
-def update_pizza(pizza_id: int, pizza_data: PizzaUpdate, db: Session = Depends(get_db)):
+def update_pizza(
+    pizza_id: int, pizza_data: PizzaUpdate, 
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin"))
+):
     pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
 
     if pizza is None:
@@ -92,7 +101,10 @@ def update_pizza(pizza_id: int, pizza_data: PizzaUpdate, db: Session = Depends(g
 
 # DELETE: Delete a pizza by ID
 @router.delete("/{pizza_id}", status_code=status.HTTP_200_OK)
-def delete_pizza(pizza_id: int, db: Session = Depends(get_db)):
+def delete_pizza(
+    pizza_id: int, db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("admin"))
+):
     pizza = db.query(Pizza).filter(Pizza.id == pizza_id).first()
 
     if pizza is None:

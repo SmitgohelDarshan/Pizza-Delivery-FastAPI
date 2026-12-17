@@ -37,3 +37,7 @@ class User(Base):
     orders: Mapped[list["Order"]] = relationship(
         back_populates="user"
     )
+
+    role: Mapped[str] = mapped_column(
+        String(20), default="customer", nullable=False
+    )

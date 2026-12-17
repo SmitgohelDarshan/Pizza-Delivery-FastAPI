@@ -33,7 +33,8 @@ def register_user(user_data: UserCreate, db: Session = Depends(get_db)):
     new_user = User(
         name=user_data.name,
         email=user_data.email,
-        password_hash=hashed_password
+        password_hash=hashed_password,
+        role="customer"
     )
 
     db.add(new_user)

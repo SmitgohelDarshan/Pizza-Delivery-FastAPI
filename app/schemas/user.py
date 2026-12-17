@@ -14,6 +14,7 @@ class UserResponse(BaseModel):
     name: str
     email: EmailStr
     is_active: bool
+    role: str
 
     model_config = ConfigDict(from_attributes=True)  # SQLAlchemy returns Python objects, not dictionaries.
     '''This configuration allows Pydantic to read attributes directly from SQLAlchemy objects and convert them into response schemas.'''
