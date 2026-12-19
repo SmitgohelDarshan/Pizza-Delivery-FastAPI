@@ -27,4 +27,4 @@ COPY alembic.ini ./
 EXPOSE 8000
 
 # Start FastAPI
-CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "fastapi run app/main.py --host 0.0.0.0 --port ${PORT:-8000}"]
