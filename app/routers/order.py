@@ -63,24 +63,28 @@ def create_order(
             )
         )
 
+    try:
+        # Create order
+        new_order = Order(
+            user_id = current_user.id,
+            total_amount = total_amount,
+            status = "Pending"
+        )
 
-    # Create order
-    new_order = Order(
-        user_id = current_user.id,
-        total_amount = total_amount,
-        status = "Pending"
-    )
+        db.add(new_order)
+        db.flush()  # sends the INSERT to the database within the current transaction and makes the generated order ID available. It does not commit the transaction.
 
-    db.add(new_order)
-    db.flush()  # sends the INSERT to the database within the current transaction and makes the generated order ID available. It does not commit the transaction.
+        # Connect order items to the new order
+        for order_item in order_items_data:
+            order_item.order_id = new_order.id
+            db.add(order_item)
 
-    # Connect order items to the new order
-    for order_item in order_items_data:
-        order_item.order_id = new_order.id
-        db.add(order_item)
+        db.commit()
+        db.refresh(new_order)
 
-    db.commit()
-    db.refresh(new_order)
+    except Exception:
+        db.rollback()
+        raise
 
     return new_order
 
