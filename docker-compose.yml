@@ -2,9 +2,7 @@ services:
 
   # FastAPI application
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: smitgohel/pizza-delivery-api:1.0
 
     container_name: pizza_api
 
