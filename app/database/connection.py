@@ -21,7 +21,7 @@ settings = Settings()
 # 2. Create database engine
 engine = create_engine(
     settings.DATABASE_URL,
-    echo=True # Prints generated SQL statements in your terminal.
+    echo=False # Prints generated SQL statements in your terminal.
 )
 
 
